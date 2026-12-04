@@ -32,3 +32,21 @@ jobs:
           fi
           # Confirm the response is real data (a JSON body with entries), not an error page.
           python3 -c "import json; d=json.load(open('/tmp/seasons.json')); assert len(d.get('seasons', [])) > 0, d; print('Seasons returned:', len(d['seasons']))"
+
+      - name: Query Supabase REST API (counted as project activity)
+        env:
+          SUPABASE_URL: https://jzhovsdtlxjecfjmfxky.supabase.co
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          # Read-only request to a view that returns one constant row (no data exposed).
+          status=$(curl --silent --output /tmp/ping.json --write-out "%{http_code}" \
+            --max-time 60 --retry 3 --retry-delay 10 --retry-all-errors \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/keepalive_ping?select=ok")
+          echo "HTTP status: $status"
+          if [ "$status" != "200" ]; then
+            echo "REST keep-alive failed: the API did not return 200."
+            exit 1
+          fi
+          grep -q '"ok":1' /tmp/ping.json || { echo "Unexpected response body."; exit 1; }
